@@ -39,10 +39,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || format('refs/pull/{0}/head', github.event.issue.number || inputs.pr_number) }}
-          persist-credentials: false
       - uses: biaenergy/bia-reviewer@v2
         with:
           maas_api_key: ${{ secrets.MAAS_API_KEY }}
