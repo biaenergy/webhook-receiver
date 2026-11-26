@@ -9,28 +9,36 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   issue_comment:
     types: [created]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Número del PR a revisar
+        required: true
 
-# Solo lee código y comenta/revisa el PR. No puede hacer push ni mergear.
+# Solo lee código, revisa el PR y publica el estado `bia-review` en su commit.
+# No puede hacer push ni mergear.
 permissions:
   contents: read
   pull-requests: write
+  statuses: write
 
 jobs:
   bia-review:
     if: >
       (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      github.event_name == 'workflow_dispatch' ||
       (github.event.issue.pull_request && startsWith(github.event.comment.body, '/review') &&
        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
     # A nivel de job: un comentario cualquiera en el PR no cancela la revisión en curso.
     concurrency:
-      group: bia-review-${{ github.event.pull_request.number || github.event.issue.number }}
+      group: bia-review-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || format('refs/pull/{0}/head', github.event.issue.number) }}
+          ref: ${{ github.event.pull_request.head.sha || format('refs/pull/{0}/head', github.event.issue.number || inputs.pr_number) }}
           persist-credentials: false
       - uses: biaenergy/bia-reviewer@v2
         with:
