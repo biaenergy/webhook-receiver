@@ -1,0 +1,37 @@
+# Bia Review: revisión automática de PRs (biaenergy/bia-reviewer v2).
+# 🔴 alta y 🟡 media bloquean el merge (REQUEST_CHANGES + check en rojo); 🔵 sugerencias no.
+# Corre al abrir, en cada push, al reabrir y al salir de borrador. `/review` en un comentario la repite.
+# Necesita el secreto MAAS_API_KEY (Huawei Cloud MaaS, glm-5.3), de org o del repo.
+name: Bia Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  issue_comment:
+    types: [created]
+
+# Solo lee código y comenta/revisa el PR. No puede hacer push ni mergear.
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  bia-review:
+    if: >
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event.issue.pull_request && startsWith(github.event.comment.body, '/review') &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    # A nivel de job: un comentario cualquiera en el PR no cancela la revisión en curso.
+    concurrency:
+      group: bia-review-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || format('refs/pull/{0}/head', github.event.issue.number) }}
+          persist-credentials: false
+      - uses: biaenergy/bia-reviewer@v2
+        with:
+          maas_api_key: ${{ secrets.MAAS_API_KEY }}
